@@ -1,6 +1,16 @@
 # Last Pen Standing
 
-A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Pull back from your pen and release to flick it; grabbing near the tip adds spin. Wait for the pens to settle, then pass the phone. A pen is out when its centre crosses the edge. Use New round for a rematch.
+A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Tap your pen or move the Cap–Tip slider to choose a contact point. Pull back from anywhere on that pen and release to flick. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
+
+## Match rules
+
+First to three points wins. When motion stops, the surviving pen scores, even on a self-knockout. Both off is a draw. The result stays up for two seconds, then the board resets with the other opener. Rematch clears the score. Switching between the flat board and wooden desk preserves the match; applying a new pen matchup starts over.
+
+## Pen case
+
+Choose **Pens** to set both players’ models for the next round. The colored ring marks the contact point, not the balance point. The spin preview describes the initial flick; uneven desk friction or collisions can turn the pen afterwards. A pen tips out when its mass centre leaves the board.
+
+The models are original procedural interpretations, not scans. [School memories from 2012](https://jayvora.blogspot.com/2012/05/recalling-school-time-pens.html) mention the Reynolds 045, Cello Gripper and Parker Jotter; [this 2014 thread](https://geek.digit.in/community/threads/pen-suggestion-pilot-v5-alternative.186010/) discusses the Pilot V5. Mass, balance, inertia and drag are gameplay estimates, not measurements of those products.
 
 ## Why this game first?
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame } from './game.js';
+import { profiles } from './pens.js';
 
 function settle(game) {
   for (let frame = 0; frame < 360 && game.phase === 'moving'; frame++) game.step(1 / 60);
@@ -40,9 +41,64 @@ test('signed contact offset produces opposite spin without reversing translation
     assert.ok(g.pens[0].z > 0.105);
     return g.pens[0].angle;
   }
-  assert.ok(flick(0.05) > 0);
-  assert.ok(flick(-0.05) < 0);
+  assert.ok(flick(0.07) > flick(0.035) && flick(0.035) > 0);
+  assert.ok(flick(-0.07) < flick(-0.035) && flick(-0.035) < 0);
   assert.equal(flick(0), 0);
+});
+
+test('the same impulse launches a light pen faster and a weighted pen pivots about its balance point', () => {
+  const g = createGame();
+  const [light,,heavy] = profiles;
+  function launch(profile, offset) {
+    g.reset(profile);
+    g.shoot(0, -.025, offset);
+    g.step(1/240);
+    return {...g.pens[0]};
+  }
+  assert.ok(launch(light, 0).z < launch(heavy, 0).z);
+  assert.ok(launch(heavy, 0).angle < 0);
+  assert.ok(launch(heavy, -.025).angle > 0);
+});
+
+test('a sideways push through the balance point turns about the grippy end', () => {
+  const g = createGame();
+  function slide(profile) {
+    g.reset(profile);
+    g.shoot(0, -.02, profile.com/1000);
+    g.step(.15);
+    return g.pens[0].angle;
+  }
+  assert.equal(slide(profiles[0]), 0);
+  assert.ok(slide(profiles[1]) > .01);
+  assert.ok(slide(profiles[3]) < -.01);
+});
+
+test('Ocean Gel glides farther and spins faster than Trimax for equal flicks', () => {
+  const g=createGame();
+  function play(profile) {
+    g.reset(profile);
+    g.shoot(0,-.015,.065);
+    settle(g);
+    return {...g.pens[0]};
+  }
+  const trimax=play(profiles[4]), ocean=play(profiles[5]);
+  assert.ok(ocean.z < trimax.z);
+  assert.ok(Math.abs(ocean.angle) > Math.abs(trimax.angle));
+});
+
+test('either edge can spin every model and reset retains the matchup', () => {
+  const g = createGame();
+  for (const profile of profiles) {
+    g.reset(profile, profiles[2]);
+    for (const sign of [1,-1]) {
+      g.shoot(0, .015, sign*.07);
+      settle(g);
+      assert.ok(sign*g.pens[0].angle > .1, profile.name);
+      g.reset();
+      assert.equal(g.pens[0].profile, profile);
+      assert.equal(g.pens[1].profile, profiles[2]);
+    }
+  }
 });
 
 test('a broadside hit transfers momentum identically at two render rates', () => {
@@ -87,8 +143,29 @@ test('both pens leaving on the same shot is a draw, even on different ticks', ()
   }
   assert.ok(oneOutWhileMoving);
   assert.ok(g.pens.every(pen => pen.out));
+  assert.deepEqual(g.scores, [0,0]);
   assert.equal(g.phase, 'over');
   assert.match(g.message, /draw/i);
+});
+
+test('a knockout counts once; openers alternate and first to three stays won until rematch', () => {
+  const g=createGame();
+  for(let i=0;i<5;i++){
+    assert.equal(g.turn,i%2);
+    assert.equal(g.round,i+1);
+    g.shoot(.12,0);
+    g.nextRound();
+    settle(g);
+    g.step(5);
+    assert.deepEqual(g.scores,[Math.floor((i+1)/2),Math.ceil((i+1)/2)]);
+    g.nextRound();
+  }
+  assert.equal(g.champion,1);
+  assert.equal(g.phase,'over');
+  g.reset();
+  assert.deepEqual(g.scores,[0,0]);
+  assert.equal(g.round,1);
+  assert.equal(g.champion,null);
 });
 
 test('reset cancels an in-flight shot and restores the same renderer-facing records', () => {
