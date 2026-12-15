@@ -28,7 +28,8 @@ function decorateYard(buffer) {
 }
 
 export function setupSound(ambience, hits, balance, notice) {
-  let ctx, room, impacts, yard, pending, tap, lastHit = -1;
+  let ctx, room, impacts, yard, pending, lastHit = -1;
+  const taps = new Map();
   function mix() {
     const amount = balance.valueAsNumber / 100;
     balance.setAttribute('aria-valuetext', `${100-balance.valueAsNumber}% school, ${balance.value}% pen hits`);
@@ -88,26 +89,28 @@ export function setupSound(ambience, hits, balance, notice) {
   document.addEventListener('visibilitychange', update);
   mix();
 
-  function makeTap() {
-    const sound = ctx.createBuffer(1, Math.floor(ctx.sampleRate*.095), ctx.sampleRate);
+  function makeTap(material) {
+    const metal=material==='metal', soft=material==='rubber';
+    const sound = ctx.createBuffer(1, Math.floor(ctx.sampleRate*(metal?.24:.095)), ctx.sampleRate);
     const samples = sound.getChannelData(0);
     for (let i=0; i<samples.length; i++) {
       const t=i/ctx.sampleRate;
-      const click=(Math.random()-.5)*Math.exp(-510*t);
-      const shell=.31*Math.sin(2*Math.PI*1740*t)*Math.exp(-150*t);
+      const click=(Math.random()-.5)*Math.exp(-510*t)*(soft?.16:1);
+      const pitch=metal?3100:soft?620:1740;
+      const shell=.31*Math.sin(2*Math.PI*pitch*t)*Math.exp(-(metal?27:soft?200:150)*t);
       const wood=.23*Math.sin(2*Math.PI*430*t)*Math.exp(-68*t);
       samples[i]=click+shell+wood;
     }
     return sound;
   }
 
-  return speed => {
+  return (speed,material) => {
     if (!hits.checked || !ctx || ctx.state !== 'running' || ctx.currentTime-lastHit < .045) return;
     lastHit = ctx.currentTime;
-    tap ??= makeTap();
+    if(!taps.has(material))taps.set(material,makeTap(material));
     const source=ctx.createBufferSource(), volume=ctx.createGain();
     volume.gain.value=Math.sqrt(Math.min(1,speed/1.2));
-    source.buffer=tap;
+    source.buffer=taps.get(material);
     source.connect(volume).connect(impacts);
     source.start();
   };

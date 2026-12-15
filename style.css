@@ -17,17 +17,20 @@ button[aria-pressed=true],button[aria-expanded=true] { background:var(--accent) 
 input { pointer-events:auto; touch-action:none; margin:0; accent-color:var(--ink) }
 input[type=range] { flex:1; min-width:0; height:44px }
 input[type=checkbox] { width:22px; height:22px }
-footer { bottom:max(8px,env(safe-area-inset-bottom)); padding:10px 14px; background:var(--paper); border-top:3px solid var(--ink) }
-.score,.tally { display:flex; justify-content:space-between; align-items:center }
-.score { font:700 12px/1.4 ui-monospace,monospace; letter-spacing:.04em; text-transform:uppercase }
-.tally { border-bottom:1px solid #97a89c; padding-bottom:4px; margin-bottom:4px }
+footer { bottom:max(6px,env(safe-area-inset-bottom)); padding:5px 8px; background:var(--paper); border-top:2px solid var(--ink); width:min(97%,480px) }
+.tally { display:flex; align-items:center; gap:10px; font-size:13px; font-variant-numeric:tabular-nums }
+#turn,#power { margin-left:auto; font-weight:600 }
+.tally:has(#power:not(:empty)) #turn { display:none }
+footer .actions { gap:3px; margin-top:4px }
+footer .actions button { flex:auto; padding-inline:5px; font-size:13px; border:0 }
+footer #xrStatus { line-height:1.25; margin:2px 0 0 }
 #blue { color:#1051ac }
 #red { color:#ad301d }
 .dark #blue { color:#94c5ff }
 .dark #red { color:#ffab9c }
 #power { text-align:right }
 #round,#xrStatus { font-size:12px }
-#hint { margin:0; font-size:13px }
+@media(max-width:370px) { footer .actions button { padding-inline:3px; font-size:12px } .tally { gap:6px; font-size:12px } }
 #xrStatus:empty,#audio-status:empty { display:none }
 .actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
 .actions button:first-child { background:var(--ink); color:var(--paper) }
@@ -39,11 +42,11 @@ footer { bottom:max(8px,env(safe-area-inset-bottom)); padding:10px 14px; backgro
 #case .actions { margin-top:18px }
 /* XR composites the scene separately. Keep the canvas for touch input. */
 #table[data-immersive] canvas { opacity:0 }
-#table[data-immersive] :is(header,#hint,#home) { display:none }
+#table[data-immersive] :is(header,#home) { display:none }
 #table[data-immersive] #tools { top:max(8px,env(safe-area-inset-top)) }
-#table[data-immersive] .actions button { padding-inline:7px }
+#table[data-immersive] #desk { display:none }
 @media(max-height:740px) {
-  header p,#hint { display:none }
+  header p { display:none }
   #tools { top:calc(max(8px,env(safe-area-inset-top)) + 33px) }
 }
 @media(max-height:500px) {

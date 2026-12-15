@@ -14,17 +14,26 @@
   </section>
 </div>
 <footer>
-  <div class="tally"><strong id="blue"></strong><span id="round"></span><strong id="red"></strong></div>
-  <div class="score"><span id="turn" role="status"></span><span id="power"></span></div>
-  <div id="aim">
-    <label class="contact">Rear <input id="strike" type="range" min="-70" max="70" value="0" step="1" aria-label="Flick point, rear to tip"> Tip</label>
-    <p id="hint">Tap your pen or set the slider, then pull anywhere.</p>
+  <div class="tally">
+    <strong id="blue"></strong><strong id="red"></strong>
+    <span id="round"></span><span id="turn" role="status"></span><span id="power"></span>
   </div>
-  <div class="actions"><button id="ar" type="button" disabled aria-describedby="xrStatus">Play in AR</button><button id="choose" type="button">Pens</button><button id="desk" type="button" aria-pressed="true">Flat board</button><button id="reset" type="button" hidden>Rematch</button></div>
+  <div id="aim" hidden>
+    <label class="contact">Rear <input id="strike" type="range" min="-70" max="70" value="0" step="1" aria-label="Flick point, rear to tip"> Tip</label>
+  </div>
+  <div class="actions">
+    <button id="ar" type="button" disabled aria-describedby="xrStatus">Play in AR</button>
+    <button id="fine" type="button" aria-expanded="false" aria-controls="aim">Aim</button>
+    <button id="choose" type="button">Pens</button>
+    <button id="desk" type="button" aria-pressed="true">Flat board</button>
+    <button id="replay" type="button" hidden>½× Replay</button>
+    <button id="reset" type="button" hidden>Rematch</button>
+  </div>
   <p id="xrStatus" role="status"></p>
 </footer>
 <section id="case" aria-label="Pen selection" hidden>
   <h2>Choose your pens</h2>
+  <p>Tap your pen or use Aim to set the contact point. Pull anywhere and release to flick.</p>
   <p>First to 3. Take turns after the pens stop. If your pen falls, the other player scores. Both off means a draw. Openers alternate.</p>
   <p>Game estimates, not measured specs. Balance is relative to the middle.</p>
   <label for="one">Player 1 · Blue</label>

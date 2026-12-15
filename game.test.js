@@ -118,6 +118,59 @@ test('hits follow contact, not flicks, and harder impacts sound stronger after a
   assert.ok(impacts[1]>impacts[0] && impacts[0]>0);
 });
 
+test('below breakaway a rubber grip holds while a slick gel pen slides', () => {
+  const g=createGame();
+  g.reset(profiles[1]);
+  assert.equal(g.shoot(.0026,0),false);
+  assert.equal(g.canReplay,false);
+  g.reset(profiles[5]);
+  assert.equal(g.shoot(.0026,0),true);
+  settle(g);
+  assert.ok(g.pens[0].x>0);
+});
+
+test('an end flick transfers rotation to the other pen on contact', () => {
+  function spin(arm) {
+    const g=createGame();
+    g.shoot(0,-.11,arm);
+    g.step(.28);
+    return g.pens[1].angle;
+  }
+  const left=spin(-.065), right=spin(.065);
+  assert.ok(Math.abs(left)>.01 && left*right<0);
+});
+
+test('a tipping knockout replays at half speed without scoring twice or changing turns', () => {
+  const g=createGame();
+  g.shoot(.12,0);
+  g.step(.2);
+  const fall=g.pens[0].fall;
+  assert.ok(fall.height<0 && fall.pitch<0 && !fall.hidden);
+  const halfway={...fall};
+  settle(g);
+  assert.ok(fall.hidden);
+  assert.deepEqual(g.scores,[0,1]);
+  g.toggleReplay();
+  g.step(.4);
+  assert.equal(g.phase,'replay');
+  assert.equal(g.display[0].pitch,halfway.pitch);
+  assert.equal(g.display[0].height,halfway.height);
+  g.nextRound();
+  assert.equal(g.round,1);
+  g.step(5);
+  assert.equal(g.phase,'over');
+  assert.deepEqual(g.scores,[0,1]);
+  g.nextRound();
+  g.toggleReplay();
+  assert.equal(g.shoot(.12,0),false);
+  g.toggleReplay();
+  assert.equal(g.turn,1);
+  assert.equal(g.display[0].out,false);
+  assert.equal(g.phase,'ready');
+  g.reset();
+  assert.equal(g.canReplay,false);
+});
+
 test('a broadside hit transfers momentum identically at two render rates', () => {
   function play(hz) {
     const g = createGame();

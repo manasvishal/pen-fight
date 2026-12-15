@@ -90,9 +90,15 @@ function setStrike(mm, lock) {
   const value=strike.valueAsNumber;
   const label=value===0 ? 'Centre' : `${Math.abs(value)} mm ${value<0?'rear':'tip'} side`;
   strike.setAttribute('aria-valuetext',label);
-  $('power').textContent=game.phase==='ready' ? label : '';
+  $('power').textContent=game.phase==='ready' && !$('aim').hidden ? label : '';
 }
 strike.addEventListener('input',()=>setStrike(strike.valueAsNumber,true));
+function showAim(open){
+  $('aim').hidden=!open;
+  $('fine').setAttribute('aria-expanded',String(open));
+  setStrike(strike.valueAsNumber,locked);
+}
+$('fine').onclick=()=>showAim($('aim').hidden);
 const ray=new T.Raycaster(), uv=new T.Vector2(), plane=new T.Plane(new T.Vector3(0,1,0),0), localPlane=new T.Plane(), point=new T.Vector3();
 function viewCamera(){
   return renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : camera;
@@ -140,11 +146,14 @@ function sync(){
   const profile=game.pens[game.turn].profile;
   $('turn').textContent=game.phase==='ready' ? `P${game.turn+1} · ${profile.name}` : game.message;
   $('blue').textContent=`P1 · ${game.scores[0]}`;
-  $('red').textContent=`${game.scores[1]} · P2`;
-  $('round').textContent=`Round ${game.round} · First to 3`;
+  $('red').textContent=`P2 · ${game.scores[1]}`;
+  $('round').textContent=`R${game.round}`;
   $('reset').hidden=game.champion===null;
+  $('replay').hidden=!game.canReplay;
+  $('replay').textContent=game.phase==='replay'?'Stop':'½× Replay';
   band.material.color.setHex(profile.color);
-  $('aim').hidden=game.phase!=='ready'||mode==='scanning';
+  $('fine').hidden=game.phase!=='ready'||mode==='scanning';
+  showAim(false);
   setStrike(0,false);
 }
 const pull=new T.Vector2();
@@ -210,6 +219,7 @@ const cancel=bindGestures(canvas,{
 });
 window.addEventListener('blur',cancel);
 $('reset').onclick=()=>{cancel();game.reset();sync();};
+$('replay').onclick=()=>{cancel();game.toggleReplay();sync();};
 const selectors=[$('one'),$('two')];
 function selection(select){
   const choices=$(select.id+'-state').value==='Closed'?closedProfiles:profiles;
@@ -276,7 +286,12 @@ renderer.setAnimationLoop((now,frame)=>{
     resultTime+=dt;
     if(resultTime>=2)game.nextRound();
   } else resultTime=0;
-  for(let i=0;i<2;i++){const p=game.pens[i],m=pieces[i];m.visible=!p.out;m.position.set(p.x,p.profile.width/2000,p.z);m.rotation.y=-p.angle;}
+  for(let i=0;i<2;i++){
+    const pose=game.display[i].fall ?? game.display[i], mesh=pieces[i];
+    mesh.visible=!pose.hidden;
+    mesh.position.set(pose.x,game.pens[i].profile.width/2000+(pose.height ?? 0),pose.z);
+    mesh.rotation.set(0,-pose.angle,pose.pitch ?? 0,'YXZ');
+  }
   if(message!==game.message){message=game.message;sync();}
   const active=game.pens[game.turn];
   indicator.visible=game.phase==='ready';

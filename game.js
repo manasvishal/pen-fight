@@ -1,5 +1,7 @@
 import Matter from 'matter-js';
 import { profiles } from './pens.js';
+import { resolveContact } from './contact.js';
+import { createReplay } from './replay.js';
 
 const { Bodies, Body, Composite, Engine } = Matter;
 
@@ -14,22 +16,33 @@ const REST_LINEAR = 4 / BASE_HZ; // 4 mm/s
 const REST_ANGULAR = 0.05 / BASE_HZ; // radians/s
 const ZERO = { x: 0, y: 0 };
 
-// Project both contact-point velocities onto the collision normal. Matter
-// stores last-step displacement here, before it resolves the new collision.
-function impactSpeed({bodyA, bodyB, normal, supports, supportCount}) {
-  function velocity(body, point) {
-    const spin = body.angle - body.anglePrev;
-    return normal.x*(body.position.x-body.positionPrev.x-spin*(point.y-body.position.y))
-      + normal.y*(body.position.y-body.positionPrev.y+spin*(point.x-body.position.x));
-  }
-  let speed = 0;
-  for (let i=0; i<supportCount; i++) {
-    speed = Math.max(speed, Math.abs(velocity(bodyA,supports[i])-velocity(bodyB,supports[i])));
-  }
-  return speed*HZ/MM;
+// Once the centre crosses an edge, the pen leaves the planar solver. Preserve
+// its drift and spin and pitch the outward end down as support disappears.
+function startFall(pen, body) {
+  const side=Math.abs(body.position.x)>HALF_WIDTH;
+  const outward=side ? Math.cos(pen.angle)*Math.sign(body.position.x)
+    : Math.sin(pen.angle)*Math.sign(body.position.y);
+  pen.fall={
+    x:pen.x, z:pen.z, angle:pen.angle, height:0, pitch:0, age:0,
+    vx:body.velocity.x*BASE_HZ/MM, vz:body.velocity.y*BASE_HZ/MM,
+    spin:body.angularVelocity*BASE_HZ, outward,
+  };
+}
+
+function stepFall(fall) {
+  fall.age+=1/HZ;
+  fall.x+=fall.vx/HZ;
+  fall.z+=fall.vz/HZ;
+  fall.angle+=fall.spin/HZ;
+  const tipTime=Math.min(1,fall.age/.14);
+  fall.pitch=-fall.outward*1.35*tipTime*tipTime;
+  fall.height=-4.905*fall.age**2;
+  fall.hidden=fall.height<-.64;
 }
 
 export function createGame(onHit) {
+  const replay=createReplay();
+  let sampleTick=0;
   const pens = [0, 1].map(() => ({ x: 0, z: 0, angle: 0, out: false, profile: profiles[0] }));
   let engine, bodies, turn, phase, message, ticks;
   const scores = [0, 0];
@@ -50,6 +63,7 @@ export function createGame(onHit) {
   }
 
   function reset(first = pens[0].profile, second = pens[1].profile) {
+    replay.clear();
     scores.fill(0);
     champion = null;
     round = 1;
@@ -57,7 +71,7 @@ export function createGame(onHit) {
   }
 
   function nextRound() {
-    if (phase !== 'over' || champion !== null) return;
+    if (replay.playing || phase !== 'over' || champion !== null) return;
     round++;
     startRound(pens[0].profile, pens[1].profile);
   }
@@ -66,21 +80,19 @@ export function createGame(onHit) {
     engine = Engine.create({ gravity: { x: 0, y: 0, scale: 0 } });
     bodies = [first, second].map((profile, i) => {
       const body = Bodies.rectangle(0, i ? -105 : 105, LENGTH, profile.width, {
-        frictionAir: 0, friction: 0.18, restitution: 0.55, chamfer: { radius: 3 },
+        frictionAir: 0, chamfer: { radius: 3 }, plugin: {pen:profile},
       });
       Body.setCentre(body, {x: profile.com, y: 0}, true);
       Body.setMass(body, profile.mass);
       Body.setInertia(body, profile.mass * profile.gyration ** 2);
       pens[i].profile = profile;
       pens[i].out = false;
+      pens[i].fall = null;
       return body;
     });
     Composite.add(engine.world, bodies);
-    if (onHit) Matter.Events.on(engine, 'collisionStart', ({pairs}) => {
-      for (const pair of pairs) {
-        const speed = impactSpeed(pair.collision);
-        if (speed > .025) onHit(speed);
-      }
+    Matter.Events.on(engine, 'collisionStart', ({pairs}) => {
+      for (const pair of pairs) resolveContact(pair,HZ,onHit);
     });
     for (let i = 0; i < pens.length; i++) sync(i);
     ticks = 0;
@@ -90,10 +102,16 @@ export function createGame(onHit) {
   // dx/dz point from release back to the drag anchor (intended travel).
   // offset measures from the centre towards the local +X tip in metres.
   function shoot(dx, dz, offset = 0) {
-    if (phase !== 'ready' || !Number.isFinite(offset)) return false;
+    if (replay.playing || phase !== 'ready' || !Number.isFinite(offset)) return false;
     const pull = Math.hypot(dx, dz);
-    if (!Number.isFinite(pull) || pull < 0.002) return false;
     const body = bodies[turn];
+    const [[,rearDrag],[,frontDrag]]=pens[turn].profile.contacts;
+    // Breakaway requires more impulse for a heavy barrel or a rubber grip.
+    const breakaway=.002*(body.mass/profiles[0].mass)*(rearDrag+frontDrag)/.1;
+    if (!Number.isFinite(pull) || pull < breakaway) return false;
+    replay.clear();
+    replay.record(pens);
+    sampleTick=0;
     const speed = Math.min(0.12, pull) * 14 * MM / BASE_HZ * profiles[0].mass / body.mass;
     const vx = dx / pull * speed, vz = dz / pull * speed;
     const arm = Math.max(-LENGTH / 2, Math.min(LENGTH / 2, offset * MM)) - pens[turn].profile.com;
@@ -127,7 +145,11 @@ export function createGame(onHit) {
       Body.setAngularVelocity(body, omega*retain);
       return;
     }
-    const drag = k1 + k2, moment = k1*a + k2*b;
+    // Sliding drag plus a speed-independent brake, limited at rest so the
+    // friction impulse cannot reverse a slow slide.
+    const speed=Math.hypot(x,y);
+    const brake=speed ? Math.min(.3,(k1+k2)*.12/speed) : 0;
+    const drag = k1 + k2 + brake, moment = k1*a + k2*b;
     Body.setVelocity(body, {
       x: x*(1-drag) + s*omega*moment,
       y: y*(1-drag) - c*omega*moment,
@@ -143,16 +165,24 @@ export function createGame(onHit) {
     Engine.update(engine, 1000 / HZ);
     let moving = false;
     for (let i = 0; i < pens.length; i++) {
-      if (pens[i].out) continue;
+      if (pens[i].out) {
+        const fall=pens[i].fall;
+        if (!fall.hidden) stepFall(fall);
+        if (!fall.hidden) moving=true;
+        continue;
+      }
       const body = bodies[i];
       sync(i);
       if (Math.abs(body.position.x) > HALF_WIDTH || Math.abs(body.position.y) > HALF_DEPTH) {
         pens[i].out = true;
+        startFall(pens[i],body);
+        moving=true;
         Composite.remove(engine.world, body);
       } else if (body.speed > REST_LINEAR || body.angularSpeed > REST_ANGULAR) {
         moving = true;
       }
     }
+    if (++sampleTick%2===0 || !moving) replay.record(pens);
     if (moving) return;
 
     if (pens[0].out || pens[1].out) {
@@ -175,7 +205,9 @@ export function createGame(onHit) {
   }
 
   function step(seconds) {
-    if (phase !== 'moving' || !(seconds > 0) || !Number.isFinite(seconds)) return;
+    if (!(seconds > 0) || !Number.isFinite(seconds)) return;
+    if (replay.playing) return replay.step(seconds);
+    if (phase !== 'moving') return;
     ticks += seconds * HZ;
     while (ticks >= 1 - 1e-10 && phase === 'moving') {
       ticks -= 1;
@@ -183,8 +215,15 @@ export function createGame(onHit) {
     }
   }
 
+  function toggleReplay() {
+    if (replay.playing) replay.stop();
+    else if (phase!=='moving' && replay.available) replay.play();
+  }
+
   reset();
-  return { pens, get turn() { return turn; }, get phase() { return phase; },
-    get message() { return message; }, get round() { return round; },
+  return { pens, get turn() { return turn; }, get phase() { return replay.playing?'replay':phase; },
+    get message() { return replay.playing?'Replay · Half speed':message; }, get round() { return round; },
+    get canReplay() { return phase!=='moving' && replay.available; },
+    get display() { return replay.playing ? replay.poses : pens; }, toggleReplay,
     get champion() { return champion; }, scores, shoot, step, reset, nextRound };
 }

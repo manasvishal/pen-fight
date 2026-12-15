@@ -1,6 +1,6 @@
 # Last Pen Standing
 
-A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Pull back from your pen and release to flick. Or tap the pen or move the Rear–Tip slider to lock a contact point, then pull anywhere on the play area. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
+A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Pull back from your pen and release to flick. Or tap the pen or open **Aim** and move the Rear–Tip slider to lock a contact point, then pull anywhere on the play area. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
 
 ## Classroom and sound
 
@@ -12,11 +12,15 @@ If the browser reports no immersive AR support, the game explains why **AR unava
 
 ## Match rules
 
+After a flick settles, **Replay ½×** shows it at half speed. Stop playback at any time to return to the live turn. Replay never awards points or repeats impact sounds. The last shot stays available across rounds until the next flick or match reset.
+
 First to three points wins. When motion stops, the surviving pen scores, even on a self-knockout. Both off is a draw. The result stays up for two seconds, then the board resets with the other opener. Rematch clears the score. Switching between the flat board and wooden desk preserves the match; applying a new pen matchup starts over.
 
 ## Pen case
 
-Pens start **Closed**. Choose each state separately. Closing posts the cap over the tip instead of the rear; on the Jotter it retracts the point. Either end can overhang, but the pen falls when its mass centre crosses the edge. The simulation is planar: pens cannot hang vertically.
+Pens start **Closed**. Choose each state separately. Closing posts the cap over the tip instead of the rear; on the Jotter it retracts the point. Either end can overhang. After the balance point crosses the edge, the pen tips and drops out of play. This fall is a visual animation, not a second collision surface.
+
+Rubber contacts soften the impact, plastic rebounds moderately, and metal against metal rings and rebounds more. An exposed metal tip can behave differently from a capped one. Heavy or grippy pens need more pull to start sliding.
 
 Choose **Pens** to set both players’ models for the next round. The colored ring marks the contact point, not the balance point. The spin preview describes the initial flick; uneven desk friction or collisions can turn the pen afterwards. A pen tips out when its mass centre leaves the board.
 
