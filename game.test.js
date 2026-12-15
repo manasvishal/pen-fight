@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createGame } from './game.js';
-import { profiles } from './pens.js';
+import { profiles, closedProfiles } from './pens.js';
 
 function settle(game) {
   for (let frame = 0; frame < 360 && game.phase === 'moving'; frame++) game.step(1 / 60);
@@ -101,6 +101,23 @@ test('either edge can spin every model and reset retains the matchup', () => {
   }
 });
 
+test('hits follow contact, not flicks, and harder impacts sound stronger after a reset', () => {
+  const impacts=[];
+  const game=createGame(speed=>impacts.push(speed));
+  game.shoot(.01,0);
+  settle(game);
+  assert.deepEqual(impacts,[]);
+  for(const pull of [.075,.12]){
+    game.reset();
+    game.shoot(0,-pull);
+    game.step(.05);
+    assert.equal(game.phase,'moving');
+    settle(game);
+  }
+  assert.equal(impacts.length,2);
+  assert.ok(impacts[1]>impacts[0] && impacts[0]>0);
+});
+
 test('a broadside hit transfers momentum identically at two render rates', () => {
   function play(hz) {
     const g = createGame();
@@ -125,6 +142,21 @@ test('overhang is safe until the centre crosses; a self-knockout awards the oppo
   assert.equal(g.phase, 'over');
   assert.match(g.message, /player 2 wins/i);
   assert.equal(g.shoot(0, 0.1), false);
+});
+
+test('a closed pen can settle over the edge but falls sooner on the cap side', () => {
+  const g=createGame();
+  g.reset(closedProfiles[0],profiles[1]);
+  g.shoot(.034,0);
+  settle(g);
+  assert.ok(g.pens[0].x+.07>.2 && !g.pens[0].out);
+  g.reset();
+  g.shoot(.10,0);
+  settle(g);
+  assert.ok(g.pens[0].out && g.pens[0].x<.2);
+  g.nextRound();
+  assert.equal(g.pens[0].profile,closedProfiles[0]);
+  assert.equal(g.pens[1].profile,profiles[1]);
 });
 
 test('both pens leaving on the same shot is a draw, even on different ticks', () => {

@@ -1,12 +1,20 @@
 # Last Pen Standing
 
-A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Tap your pen or move the Cap–Tip slider to choose a contact point. Pull back from anywhere on that pen and release to flick. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
+A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Tap your pen or move the Rear–Tip slider to choose a contact point. Pull back from anywhere on that pen and release to flick. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
+
+## Classroom and sound
+
+Drag away from the active pen to orbit the wooden desk. **Reset view** restores the camera, not the round. **Flat board** switches surfaces. In AR, move the phone instead. **Dark mode** dims the classroom and changes the control colors.
+
+Open **Sound** to enable the schoolyard, pen hits or both. The slider blends between them. Audio starts off. The India-inspired soundscape mixes a synthesized fan, bell and koel calls with a 42-second excerpt from [School Recess.wav by clgood](https://freesound.org/people/clgood/sounds/264045/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). It is not a location recording from an Indian school. Impact loudness follows contact speed.
 
 ## Match rules
 
 First to three points wins. When motion stops, the surviving pen scores, even on a self-knockout. Both off is a draw. The result stays up for two seconds, then the board resets with the other opener. Rematch clears the score. Switching between the flat board and wooden desk preserves the match; applying a new pen matchup starts over.
 
 ## Pen case
+
+Pens start **Closed**. Choose each state separately. Closing posts the cap over the tip instead of the rear; on the Jotter it retracts the point. Either end can overhang, but the pen falls when its mass centre crosses the edge. The simulation is planar: pens cannot hang vertically.
 
 Choose **Pens** to set both players’ models for the next round. The colored ring marks the contact point, not the balance point. The spin preview describes the initial flick; uneven desk friction or collisions can turn the pen afterwards. A pen tips out when its mass centre leaves the board.
 

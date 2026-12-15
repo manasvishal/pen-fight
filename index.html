@@ -1,23 +1,38 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#193831"><link rel="icon" href="data:,"><title>Last Pen Standing</title><link rel="stylesheet" href="/style.css"></head>
 <body><main id="table"><canvas id="view" aria-label="Pen fight desk. Drag back from your active pen and release to flick."></canvas>
-<header><small>RECESS GAMES &nbsp; / &nbsp; 01</small><h1>Last Pen Standing</h1><p>Two players. One desk. Knock the other pen off.</p></header>
+<header><h1>Last Pen Standing</h1><p>Drag the desk to look around. Pull a pen to flick.</p></header>
+<div id="tools">
+  <button id="home" type="button">Reset view</button>
+  <button id="theme" type="button" aria-pressed="false">Dark mode</button>
+  <button id="sound" type="button" aria-expanded="false" aria-controls="mixer">Sound</button>
+  <section id="mixer" aria-label="Sound settings" hidden>
+    <label><input id="ambience" type="checkbox" autocomplete="off"> School ambience</label>
+    <label><input id="hits" type="checkbox" autocomplete="off"> Pen hits</label>
+    <label>School <input id="balance" aria-label="Sound balance" type="range" min="0" max="100" value="50"> Hits</label>
+    <p id="audio-status" role="status"></p>
+  </section>
+</div>
 <footer>
   <div class="tally"><strong id="blue"></strong><span id="round"></span><strong id="red"></strong></div>
   <div class="score"><span id="turn" role="status"></span><span id="power"></span></div>
   <div id="aim">
-    <label class="contact">Cap <input id="strike" type="range" min="-70" max="70" value="0" step="1" aria-label="Flick point, cap to tip"> Tip</label>
+    <label class="contact">Rear <input id="strike" type="range" min="-70" max="70" value="0" step="1" aria-label="Flick point, rear to tip"> Tip</label>
     <p id="hint">Tap or slide to set the hit. Pull back from the pen.</p>
   </div>
-  <div class="actions"><button id="ar" type="button">Play in AR</button><button id="choose" type="button">Pens</button><button id="desk" type="button" aria-pressed="false">Wooden desk</button><button id="reset" type="button" hidden>Rematch</button></div>
+  <div class="actions"><button id="ar" type="button">Play in AR</button><button id="choose" type="button">Pens</button><button id="desk" type="button" aria-pressed="true">Flat board</button><button id="reset" type="button" hidden>Rematch</button></div>
   <p id="xrStatus" role="status"></p>
 </footer>
 <section id="case" aria-label="Pen selection" hidden>
   <h2>Choose your pens</h2>
   <p>First to 3. Take turns after the pens stop. If your pen falls, the other player scores. Both off means a draw. Openers alternate.</p>
   <p>Game estimates, not measured specs. Balance is relative to the middle.</p>
-  <label>Player 1 · Blue<select id="one"></select></label><p id="one-details"></p>
-  <label>Player 2 · Red<select id="two"></select></label><p id="two-details"></p>
+  <label for="one">Player 1 · Blue</label>
+  <div class="choice"><select id="one"></select><select id="one-state" aria-label="Player 1 pen state"><option>Closed</option><option>Open</option></select></div>
+  <p id="one-details"></p>
+  <label for="two">Player 2 · Red</label>
+  <div class="choice"><select id="two"></select><select id="two-state" aria-label="Player 2 pen state"><option>Closed</option><option>Open</option></select></div>
+  <p id="two-details"></p>
   <div class="actions"><button id="apply">Start new match</button><button id="close">Cancel</button></div>
 </section>
 </main><script type="module" src="/main.js"></script></body></html>

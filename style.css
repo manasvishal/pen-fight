@@ -1,22 +1,54 @@
-*{box-sizing:border-box}html,body,#table{width:100%;height:100%;margin:0;overflow:hidden}body{font:16px/1.35 system-ui,sans-serif;color:#193831;background:#dde5da}#table{position:relative}canvas{display:block;width:100%;height:100%;touch-action:none}header,footer{position:absolute;left:50%;translate:-50% 0;width:min(94%,560px);pointer-events:none}header{top:max(12px,env(safe-area-inset-top))}small,.score{font:700 12px/1.4 ui-monospace,monospace;letter-spacing:.08em}h1{font:700 clamp(28px,5vh,48px)/1.05 Georgia,serif;letter-spacing:-.045em;margin:3px 0}p{margin:4px 0;font-size:14px}footer{bottom:max(8px,env(safe-area-inset-bottom));padding:10px 14px;background:#faf8eb;border-top:3px solid #193831}.score{display:flex;justify-content:space-between;text-transform:uppercase}.actions{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 0}.actions button{pointer-events:auto;min-height:44px;padding:6px 14px;border:1px solid #193831;color:#193831;background:transparent;font:600 14px system-ui;cursor:pointer}.actions button:first-child{background:#193831;color:white}.actions button:disabled{opacity:.55}#xrStatus{font-size:12px}#xrStatus:empty{display:none}#table:fullscreen,#table:xr-overlay{background:transparent}#table[data-immersive] header{display:none}@media(max-height:500px){header p,header small{display:none}header{width:auto;left:12px;translate:none}h1{font-size:22px}footer{width:min(40%,360px);left:auto;right:6px;translate:none}}
-/* WebXR composites the 3D layer separately. Keep the overlay canvas as a touch target only. */
-#table[data-immersive] canvas { opacity: 0; }
-.contact { display:flex; align-items:center; gap:12px; font-size:14px; font-weight:650; }
-#strike { pointer-events:auto; touch-action:none; flex:1; min-width:0; height:44px; margin:0; accent-color:#193831; }
-#hint { margin:0; font-size:13px; }
-#table[data-immersive] #hint { display:none; }
-@media(max-height:720px) { #hint { display:none; } }
-#case { position:absolute; inset:0; margin:auto; width:min(94%,460px); height:fit-content; max-height:90%; overflow:auto; padding:20px; background:#faf8eb; border-top:4px solid #193831; box-shadow:0 0 0 100vmax #10262280; }
-#case h2 { margin:0; font:700 26px Georgia,serif; }
-#case label { display:block; margin-top:16px; font-weight:bold; }
-#case select { display:block; width:100%; min-height:44px; margin:4px 0; font:inherit; color:#193831; background:white; border:1px solid; }
-#case .actions { margin-top:18px; }
-#power { text-align:right; }
-.actions button { padding-inline:10px; }
-.tally { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #bbc2b6; padding-bottom:4px; margin-bottom:4px; }
-#blue { color:#1051ac; }
-#red { color:#ad301d; }
-#round { font-size:12px; }
-.actions button[aria-pressed=true] { background:#f0c898; }
-#table[data-immersive] .actions button { padding-inline:7px; }
-@media(max-height:780px) { header p,header small { display:none; } }
+* { box-sizing:border-box }
+html,body,#table { width:100%; height:100%; margin:0; overflow:hidden }
+body { font:16px/1.35 system-ui,sans-serif; background:#dde5da }
+#table { position:relative; --ink:#193831; --paper:#faf8eb; --accent:#f0c898; color:var(--ink) }
+#table.dark { --ink:#e7f1e7; --paper:#142826; --accent:#604422; color-scheme:dark }
+canvas { display:block; width:100%; height:100%; touch-action:none }
+header,footer,#tools { position:absolute; left:50%; translate:-50% 0; width:min(94%,560px); pointer-events:none }
+header { top:max(8px,env(safe-area-inset-top)); text-align:center }
+h1 { font:700 clamp(24px,3.8vh,40px)/1.05 Georgia,serif; letter-spacing:-.045em; margin:0 }
+p { margin:4px 0; font-size:14px }
+#tools { top:calc(max(8px,env(safe-area-inset-top)) + clamp(56px,8vh,70px)); display:flex; justify-content:center; gap:5px; z-index:1 }
+button,select { pointer-events:auto; min-height:44px; padding:6px 10px; border:1px solid var(--ink); color:var(--ink); background:var(--paper); font:600 14px system-ui; cursor:pointer }
+button:disabled { opacity:.55 }
+button[aria-pressed=true],button[aria-expanded=true] { background:var(--accent) }
+#mixer { position:absolute; width:min(100%,320px); top:48px; background:var(--paper); padding:8px 16px; pointer-events:auto; border:1px solid var(--ink) }
+#mixer label,.contact { display:flex; align-items:center; min-height:44px; gap:12px; font-size:14px; font-weight:650 }
+input { pointer-events:auto; touch-action:none; margin:0; accent-color:var(--ink) }
+input[type=range] { flex:1; min-width:0; height:44px }
+input[type=checkbox] { width:22px; height:22px }
+footer { bottom:max(8px,env(safe-area-inset-bottom)); padding:10px 14px; background:var(--paper); border-top:3px solid var(--ink) }
+.score,.tally { display:flex; justify-content:space-between; align-items:center }
+.score { font:700 12px/1.4 ui-monospace,monospace; letter-spacing:.04em; text-transform:uppercase }
+.tally { border-bottom:1px solid #97a89c; padding-bottom:4px; margin-bottom:4px }
+#blue { color:#1051ac }
+#red { color:#ad301d }
+.dark #blue { color:#94c5ff }
+.dark #red { color:#ffab9c }
+#power { text-align:right }
+#round,#xrStatus { font-size:12px }
+#hint { margin:0; font-size:13px }
+#xrStatus:empty,#audio-status:empty { display:none }
+.actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
+.actions button:first-child { background:var(--ink); color:var(--paper) }
+#case { position:absolute; z-index:2; inset:0; margin:auto; width:min(94%,460px); height:fit-content; max-height:90%; overflow:auto; padding:20px; background:var(--paper); border-top:4px solid var(--ink); box-shadow:0 0 0 100vmax #10262280 }
+#case h2 { margin:0; font:700 26px Georgia,serif }
+#case label { display:block; margin-top:16px; font-weight:bold }
+#case select { display:block; width:100%; margin:4px 0; font:inherit }
+.choice { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px }
+#case .actions { margin-top:18px }
+/* XR composites the scene separately. Keep the canvas for touch input. */
+#table[data-immersive] canvas { opacity:0 }
+#table[data-immersive] :is(header,#hint,#home) { display:none }
+#table[data-immersive] #tools { top:max(8px,env(safe-area-inset-top)) }
+#table[data-immersive] .actions button { padding-inline:7px }
+@media(max-height:740px) {
+  header p,#hint { display:none }
+  #tools { top:calc(max(8px,env(safe-area-inset-top)) + 33px) }
+}
+@media(max-height:500px) {
+  header { display:none }
+  #tools { top:6px; left:6px; translate:none; width:auto }
+  footer { width:min(40%,360px); left:auto; right:6px; translate:none }
+}
+@media(max-width:350px) { button { padding-inline:6px; font-size:13px } }

@@ -32,3 +32,12 @@ export const profiles = [
     description: 'Light gel pen with a slick barrel. Spins fast and glides far. Easy to overshoot on a full pull.'
   }
 ];
+
+// Open pens post the cap at the rear. Closing moves it to the writing end,
+// replacing the front contact with hard plastic. Jotter retracts instead.
+export const closedProfiles = profiles.map((open,index) => {
+  const [com, frontDrag] = [[10,.043],[15,.043],[-13,.028],[8,.045],[14,.046],[9,.035]][index];
+  const contacts = index === 2 ? open.contacts : [[-44,open.contacts[0][1]],[54,frontDrag]];
+  return {...open, open, com, contacts,
+    gyration: Math.sqrt(open.gyration**2 + open.com**2 - com**2)};
+});

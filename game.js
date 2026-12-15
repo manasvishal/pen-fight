@@ -14,7 +14,22 @@ const REST_LINEAR = 4 / BASE_HZ; // 4 mm/s
 const REST_ANGULAR = 0.05 / BASE_HZ; // radians/s
 const ZERO = { x: 0, y: 0 };
 
-export function createGame() {
+// Project both contact-point velocities onto the collision normal. Matter
+// stores last-step displacement here, before it resolves the new collision.
+function impactSpeed({bodyA, bodyB, normal, supports, supportCount}) {
+  function velocity(body, point) {
+    const spin = body.angle - body.anglePrev;
+    return normal.x*(body.position.x-body.positionPrev.x-spin*(point.y-body.position.y))
+      + normal.y*(body.position.y-body.positionPrev.y+spin*(point.x-body.position.x));
+  }
+  let speed = 0;
+  for (let i=0; i<supportCount; i++) {
+    speed = Math.max(speed, Math.abs(velocity(bodyA,supports[i])-velocity(bodyB,supports[i])));
+  }
+  return speed*HZ/MM;
+}
+
+export function createGame(onHit) {
   const pens = [0, 1].map(() => ({ x: 0, z: 0, angle: 0, out: false, profile: profiles[0] }));
   let engine, bodies, turn, phase, message, ticks;
   const scores = [0, 0];
@@ -61,6 +76,12 @@ export function createGame() {
       return body;
     });
     Composite.add(engine.world, bodies);
+    if (onHit) Matter.Events.on(engine, 'collisionStart', ({pairs}) => {
+      for (const pair of pairs) {
+        const speed = impactSpeed(pair.collision);
+        if (speed > .025) onHit(speed);
+      }
+    });
     for (let i = 0; i < pens.length; i++) sync(i);
     ticks = 0;
     ready((round-1)%2);

@@ -1,9 +1,11 @@
 import * as T from 'three';
 import {createGame} from './game.js';
 import {setupAR} from './ar.js';
-import {profiles} from './pens.js';
+import {profiles, closedProfiles} from './pens.js';
 import {makePen} from './models.js';
 import {schoolDesk} from './desk.js';
+import {setupSound} from './sound.js';
+import {classroom} from './classroom.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), overlay = $('table');
@@ -12,7 +14,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setClearColor(0xdde5da, 1);
 const camera = new T.PerspectiveCamera(41, 1, .01, 20);
 const scene = new T.Scene(), board = new T.Group();
-scene.add(board, new T.HemisphereLight(0xffffee, 0xb5a087, 2));
+const background=classroom();
+scene.add(board, background, new T.HemisphereLight(0xffffee, 0xb5a087, 2));
 const light = new T.DirectionalLight(0xfff1da, 2); light.position.set(-1,2,1); scene.add(light);
 function mesh(parent, geometry, color, x, y, z) {
   const part = new T.Mesh(geometry, new T.MeshStandardMaterial({color}));
@@ -22,17 +25,36 @@ const flat=new T.Group();
 board.add(flat);
 mesh(flat,new T.BoxGeometry(.4,.009,.54),0xc7a06b,0,-.0045,0);
 for(const z of [-.205,0,.205]) mesh(flat,new T.BoxGeometry(.374,.0003,.001),0x896748,0,.0002,z);
-let wooden;
+const wooden=schoolDesk();
+board.add(wooden);
+flat.visible=false;
+let yaw=0, tilt=.59, orbit=null;
+function resetView(){
+  yaw=0;
+  tilt=wooden.visible ? .59 : .12;
+  resize();
+}
+$('home').onclick=resetView;
 $('desk').onclick=()=>{
-  if(!wooden){wooden=schoolDesk();board.add(wooden);}
   flat.visible=!flat.visible;
   wooden.visible=!flat.visible;
   $('desk').setAttribute('aria-pressed',String(wooden.visible));
   $('desk').textContent=wooden.visible?'Flat board':'Wooden desk';
   cancel();
-  resize();
+  resetView();
 };
-const game=createGame();
+$('theme').onclick=()=>{
+  const dark=overlay.classList.toggle('dark');
+  $('theme').setAttribute('aria-pressed',String(dark));
+  background.material.uniforms.night.value=dark?1:0;
+  light.intensity=dark?1.15:2;
+};
+function showSound(open){
+  $('mixer').hidden=!open;
+  $('sound').setAttribute('aria-expanded',String(open));
+}
+$('sound').onclick=()=>showSound($('mixer').hidden);
+const game=createGame(setupSound($('ambience'),$('hits'),$('balance'),$('audio-status')));
 const pieces=[new T.Group(),new T.Group()];
 const models=pieces.map(()=>new Map());
 board.add(...pieces);
@@ -42,7 +64,7 @@ function equip() {
     pieces[i].clear().add(models[i].get(profile));
   });
 }
-game.reset(profiles[0],profiles[1]);
+game.reset(closedProfiles[0],closedProfiles[1]);
 equip();
 const indicator=new T.Group();
 board.add(indicator);
@@ -64,7 +86,7 @@ function setStrike(mm, lock) {
   strike.value=String(mm);
   locked=lock;
   const value=strike.valueAsNumber;
-  const label=value===0 ? 'Centre' : `${Math.abs(value)} mm ${value<0?'cap side':'tip side'}`;
+  const label=value===0 ? 'Centre' : `${Math.abs(value)} mm ${value<0?'rear':'tip'} side`;
   strike.setAttribute('aria-valuetext',label);
   $('power').textContent=game.phase==='ready' ? label : '';
 }
@@ -82,15 +104,20 @@ function resize(){
   const w=canvas.clientWidth,h=canvas.clientHeight;
   renderer.setSize(w,h,false);
   camera.aspect=w/h;
-  const tilt=wooden?.visible ? .62 : .12;
-  const distance=Math.max(1.2,.64/camera.aspect);
-  camera.position.set(0,distance,tilt*distance);
-  camera.lookAt(0,0,0);
+  background.material.uniforms.aspect.value=w/h;
   camera.setViewOffset(w,h,0,h<500?0:Math.min(55,h*.06),w,h);
-  camera.updateProjectionMatrix();
+  positionCamera();
+}
+function positionCamera(){
+  // Leave room for all four corners as the desk rotates in portrait mode.
+  const halfWidth=.2*Math.abs(Math.cos(yaw))+.27*Math.abs(Math.sin(yaw));
+  const distance=Math.max(1.24,halfWidth*3.14/camera.aspect+.32*Math.sin(tilt));
+  camera.position.setFromSphericalCoords(distance,tilt,yaw);
+  camera.lookAt(0,0,0);
   camera.updateMatrixWorld();
 }
 function cancel(){
+  orbit=null;
   drag=null;
   guide.visible=false;
   setStrike(strike.valueAsNumber,locked);
@@ -107,10 +134,18 @@ function sync(){
   setStrike(0,false);
 }
 canvas.addEventListener('pointerdown',e=>{
-  if(drag || !$('case').hidden || mode==='scanning' || game.phase!=='ready')return;
-  const p=hit(e); if(!p)return; const body=game.pens[game.turn],dx=p.x-body.x,dz=p.z-body.z;
+  if(!$('mixer').hidden){showSound(false);return;}
+  if(drag || orbit || !$('case').hidden || mode==='scanning')return;
+  const p=hit(e);
+  const body=game.pens[game.turn],dx=p ? p.x-body.x : 0,dz=p ? p.z-body.z : 0;
   const c=Math.cos(body.angle),s=Math.sin(body.angle),offset=dx*c+dz*s;
-  if(Math.abs(offset)>.085 || Math.abs(dz*c-dx*s)>.024)return;
+  if(!p || game.phase!=='ready' || Math.abs(offset)>.085 || Math.abs(dz*c-dx*s)>.024){
+    if(mode==='tabletop'){
+      orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt};
+      canvas.setPointerCapture(e.pointerId);
+    }
+    return;
+  }
   const mm=Math.round(offset*1000);
   if(!locked)setStrike(mm,false);
   drag={id:e.pointerId,x:p.x,z:p.z,sx:e.clientX,sy:e.clientY,mm};
@@ -118,6 +153,12 @@ canvas.addEventListener('pointerdown',e=>{
 });
 function isTap(e){return Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5;}
 canvas.addEventListener('pointermove',e=>{
+  if(orbit?.id===e.pointerId){
+    yaw=orbit.yaw-(e.clientX-orbit.x)*.009;
+    tilt=T.MathUtils.clamp(orbit.tilt+(e.clientY-orbit.y)*.005,.06,1.14);
+    positionCamera();
+    return;
+  }
   if(!drag||drag.id!==e.pointerId)return;
   const p=hit(e);if(!p)return;
   const dx=drag.x-p.x,dz=drag.z-p.z,l=Math.hypot(dx,dz);
@@ -131,29 +172,40 @@ canvas.addEventListener('pointermove',e=>{
   $('power').textContent=`${spin} · ${Math.min(100,Math.round(l/.0012))}%`;
 });
 canvas.addEventListener('pointerup',e=>{
+  if(orbit?.id===e.pointerId){orbit=null;return;}
   if(!drag||drag.id!==e.pointerId)return;
   const p=hit(e);
   if(isTap(e))setStrike(drag.mm,true);
   else if(p)game.shoot(drag.x-p.x,drag.z-p.z,strike.valueAsNumber/1000);
   cancel();
 });
-function interrupt(e){if(drag?.id===e.pointerId)cancel();}
+function interrupt(e){if(drag?.id===e.pointerId||orbit?.id===e.pointerId)cancel();}
 canvas.addEventListener('lostpointercapture',interrupt);canvas.addEventListener('pointercancel',interrupt);
 $('reset').onclick=()=>{cancel();game.reset();sync();};
 const selectors=[$('one'),$('two')];
+function selection(select){
+  const choices=$(select.id+'-state').value==='Closed'?closedProfiles:profiles;
+  return choices[select.selectedIndex];
+}
 function describe(select){
-  const profile=profiles[select.selectedIndex];
-  const balance=profile.com===0?'centred':`${Math.abs(profile.com)} mm toward ${profile.com<0?'cap':'tip'}`;
-  $(select.id+'-details').textContent=`${profile.mass} g · ${balance}. ${profile.description}`;
+  const profile=selection(select);
+  const balance=profile.com===0?'centred':`${Math.abs(profile.com)} mm toward ${profile.com<0?'rear':'tip'}`;
+  const note=profile.open && profile.open!==profiles[2]
+    ? 'Cap on the tip. Strike the rear for more leverage.' : profile.description;
+  $(select.id+'-details').textContent=`${profile.mass} g · ${balance}. ${note}`;
 }
 for(const select of selectors){
   for(const profile of profiles)select.add(new Option(profile.name));
-  select.onchange=()=>describe(select);
+  select.onchange=$(select.id+'-state').onchange=()=>describe(select);
 }
 $('choose').onclick=()=>{
   cancel();
+  showSound(false);
+  $('tools').inert=true;
   selectors.forEach((select,i)=>{
-    select.selectedIndex=profiles.indexOf(game.pens[i].profile);
+    const {profile}=game.pens[i];
+    select.selectedIndex=profiles.indexOf(profile.open ?? profile);
+    $(select.id+'-state').value=profile.open?'Closed':'Open';
     describe(select);
   });
   $('case').hidden=false;
@@ -161,18 +213,30 @@ $('choose').onclick=()=>{
   selectors[0].focus();
 };
 function closeCase(){
+  $('tools').inert=false;
   $('case').hidden=true;
   $('case').previousElementSibling.inert=false;
   $('choose').focus();
 }
 $('close').onclick=closeCase;
 $('apply').onclick=()=>{
-  game.reset(...selectors.map(select=>profiles[select.selectedIndex]));
+  game.reset(...selectors.map(selection));
   equip();
   sync();
   closeCase();
 };
-const {update:updateAR}=setupAR({renderer,scene,board,camera,overlay,button:$('ar'),onStatus:text=>{$('xrStatus').textContent=text;},onMode:value=>{cancel();mode=value;sync();overlay.toggleAttribute('data-immersive',value!=='tabletop');if(value==='tabletop')resize();}});
+const {update:updateAR}=setupAR({
+  renderer,scene,board,camera,overlay,button:$('ar'),
+  onStatus:text=>{$('xrStatus').textContent=text;},
+  onMode:value=>{
+    cancel();
+    mode=value;
+    sync();
+    background.visible=value==='tabletop';
+    overlay.toggleAttribute('data-immersive',!background.visible);
+    if(background.visible)resize();
+  }
+});
 let previous, message, resultTime=0;
 resize();window.addEventListener('resize',resize);sync();
 renderer.setAnimationLoop((now,frame)=>{
