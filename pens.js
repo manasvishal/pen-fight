@@ -1,5 +1,6 @@
 // Game tuning, not product specifications. Distances in mm from the geometric
-// middle (+ towards tip), mass in grams, drag per 1/60 s at each support.
+// middle (+ towards tip), mass in grams. Contacts are [position, roughness];
+// .05 is the reference plastic barrel, .10 the exposed rubber grip.
 export const profiles = [
   {
     name: 'Reynolds 045', color: 0xfaf6e5, width: 10, mass: 6, com: 0, gyration: 40,

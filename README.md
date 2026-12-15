@@ -22,6 +22,8 @@ Pens start **Closed**. Choose each state separately. Closing posts the cap over 
 
 Rubber contacts soften the impact, plastic rebounds moderately, and metal against metal rings and rebounds more. An exposed metal tip can behave differently from a capped one. Heavy or grippy pens need more pull to start sliding.
 
+Under **Pens → Desk finish**, choose polished, standard or rough wood for both players. The finish stays the same when you switch views. With the same flick, a heavier pen launches more slowly, and weight spread toward the ends makes it harder to spin. Friction acts separately at the rear and tip, based on how much weight each carries and how fast it slides. Try a sideways flick with the Cello Gripper open, then closed: the exposed rubber brakes the tip more than the plastic cap does.
+
 Choose **Pens** to set both players’ models for the next round. The colored ring marks the contact point, not the balance point. The spin preview describes the initial flick; uneven desk friction or collisions can turn the pen afterwards. A pen tips out when its mass centre leaves the board.
 
 The models are original procedural interpretations, not scans. [School memories from 2012](https://jayvora.blogspot.com/2012/05/recalling-school-time-pens.html) mention the Reynolds 045, Cello Gripper and Parker Jotter; [this 2014 thread](https://geek.digit.in/community/threads/pen-suggestion-pilot-v5-alternative.186010/) discusses the Pilot V5. Mass, balance, inertia and drag are gameplay estimates, not measurements of those products.

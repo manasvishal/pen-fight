@@ -73,6 +73,56 @@ test('a sideways push through the balance point turns about the grippy end', () 
   assert.ok(slide(profiles[3]) < -.01);
 });
 
+test('mass resists launch and moving the same weight outward resists spin', () => {
+  function launch(profile, offset=.06) {
+    const g=createGame();
+    g.reset(profile);
+    g.shoot(0,-.02,offset);
+    g.step(1/240);
+    return g.pens[0];
+  }
+  const light=launch(profiles[0]);
+  const heavy=launch({...profiles[0],mass:12});
+  const spread=launch({...profiles[0],gyration:50});
+  assert.ok(heavy.z>light.z && Math.abs(heavy.angle)<Math.abs(light.angle));
+  assert.ok(Math.abs(spread.angle)<Math.abs(light.angle));
+  // A centre flick isolates translation: an end flick can reverse slip at
+  // the rear pad and change net friction as well as the rate of rotation.
+  assert.equal(launch(spread.profile,0).z,launch(light.profile,0).z);
+});
+
+test('a rougher finish raises breakaway and shortens both slides and spins', () => {
+  function play(surface) {
+    const g=createGame();
+    g.reset(profiles[0],profiles[0],surface);
+    const threshold=g.minimumPull();
+    assert.equal(g.shoot(threshold*.99,0),false);
+    g.shoot(.018,0);
+    settle(g);
+    const distance=g.pens[0].x;
+    g.reset();
+    g.shoot(0,-.016,.065);
+    settle(g);
+    return {threshold,distance,spin:Math.abs(g.pens[0].angle)};
+  }
+  const slick=play('polished'), normal=play('wood'), rough=play('rough');
+  assert.ok(slick.threshold<normal.threshold && normal.threshold<rough.threshold);
+  assert.ok(slick.distance>normal.distance && normal.distance>rough.distance);
+  assert.ok(slick.spin>normal.spin && normal.spin>rough.spin);
+});
+
+test('a rubber front pad stops contributing once it hangs over the edge', () => {
+  const game=createGame();
+  game.reset(profiles[1]);
+  const balanced=game.minimumPull();
+  game.shoot(.060,0);
+  settle(game);
+  assert.ok(game.pens[0].x+.038>.2 && !game.pens[0].out);
+  game.shoot(.01,0);
+  settle(game);
+  assert.ok(game.minimumPull()<balanced*.6);
+});
+
 test('Ocean Gel glides farther and spins faster than Trimax for equal flicks', () => {
   const g=createGame();
   function play(profile) {

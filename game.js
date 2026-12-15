@@ -15,6 +15,21 @@ const BASE_HZ = 60; // Matter velocities are displacement per 1/60 second.
 const REST_LINEAR = 4 / BASE_HZ; // 4 mm/s
 const REST_ANGULAR = 0.05 / BASE_HZ; // radians/s
 const ZERO = { x: 0, y: 0 };
+const finishes = { polished: .72, wood: 1, rough: 1.45 };
+const PLASTIC = .05;
+// Sliding resistance combines dry friction (mu * g) with speed-dependent loss.
+// Convert m/s² to Matter velocity per physics tick.
+const DRY_LOSS = .014 * 9.81 * MM / (BASE_HZ * HZ);
+const SPEED_LOSS = 2.1 / HZ;
+
+function contactDrag(arm, load, roughness, along, across, omega, radius2) {
+  const slip = Math.hypot(along, across + omega * arm);
+  if (!slip || !load) return 0;
+  // Limit the impulse by the effective mass at this point. A long lever
+  // changes local velocity faster than a push through the mass centre.
+  return load * Math.min(roughness * (SPEED_LOSS + DRY_LOSS / slip),
+    radius2 / (radius2 + arm * arm));
+}
 
 // Once the centre crosses an edge, the pen leaves the planar solver. Preserve
 // its drift and spin and pitch the outward end down as support disappears.
@@ -45,6 +60,7 @@ export function createGame(onHit) {
   let sampleTick=0;
   const pens = [0, 1].map(() => ({ x: 0, z: 0, angle: 0, out: false, profile: profiles[0] }));
   let engine, bodies, turn, phase, message, ticks;
+  let finish = 'wood';
   const scores = [0, 0];
   let round = 1, champion = null;
 
@@ -62,7 +78,8 @@ export function createGame(onHit) {
     message = `Player ${turn + 1} to flick.`;
   }
 
-  function reset(first = pens[0].profile, second = pens[1].profile) {
+  function reset(first = pens[0].profile, second = pens[1].profile, surface = finish) {
+    finish = surface;
     replay.clear();
     scores.fill(0);
     champion = null;
@@ -105,10 +122,7 @@ export function createGame(onHit) {
     if (replay.playing || phase !== 'ready' || !Number.isFinite(offset)) return false;
     const pull = Math.hypot(dx, dz);
     const body = bodies[turn];
-    const [[,rearDrag],[,frontDrag]]=pens[turn].profile.contacts;
-    // Breakaway requires more impulse for a heavy barrel or a rubber grip.
-    const breakaway=.002*(body.mass/profiles[0].mass)*(rearDrag+frontDrag)/.1;
-    if (!Number.isFinite(pull) || pull < breakaway) return false;
+    if (!Number.isFinite(pull) || pull < minimumPull()) return false;
     replay.clear();
     replay.record(pens);
     sampleTick=0;
@@ -124,38 +138,55 @@ export function createGame(onHit) {
     return true;
   }
 
-  // Drag at each support opposes its own sliding velocity, including rotation.
-  // Split normal load by lever length; overhanging pads no longer rub the desk.
+  // Split the weight by lever length. A pad off the desk carries no load.
+  // At a corner both pads can overhang, leaving just the barrel supported.
+  function rearLoad(body, c, s, a, b) {
+    const rearOn = Math.abs(body.position.x + a*c) <= HALF_WIDTH &&
+      Math.abs(body.position.y + a*s) <= HALF_DEPTH;
+    const frontOn = Math.abs(body.position.x + b*c) <= HALF_WIDTH &&
+      Math.abs(body.position.y + b*s) <= HALF_DEPTH;
+    if (!rearOn && !frontOn) return null;
+    if (!rearOn) return 0;
+    return frontOn ? b/(b-a) : 1;
+  }
+
+  function minimumPull() {
+    const body = bodies[turn], {com, contacts} = pens[turn].profile;
+    const [[rear, r], [front, f]] = contacts;
+    const load = rearLoad(body, Math.cos(body.angle), Math.sin(body.angle), rear-com, front-com);
+    const grip = load === null ? PLASTIC : load*r + (1-load)*f;
+    return .002 * (body.mass/profiles[0].mass) * finishes[finish] * grip/PLASTIC;
+  }
+
   function applyDrag(body, profile) {
-    const { x, y } = body.velocity;
-    const omega = body.angularVelocity;
+    const { x, y } = body.velocity, omega = body.angularVelocity;
     if (!x && !y && !omega) return;
     const c = Math.cos(body.angle), s = Math.sin(body.angle);
-    const [[rear, rearDrag], [front, frontDrag]] = profile.contacts;
+    const [[rear, r], [front, f]] = profile.contacts;
     const a = rear - profile.com, b = front - profile.com;
-    const onDesk = arm => Math.abs(body.position.x + arm*c) <= HALF_WIDTH &&
-      Math.abs(body.position.y + arm*s) <= HALF_DEPTH;
-    const rearOn = onDesk(a), frontOn = onDesk(b);
-    const k1 = rearOn ? rearDrag * (frontOn ? b/(b-a) : 1) * BASE_HZ/HZ : 0;
-    const k2 = frontOn ? frontDrag * (rearOn ? -a/(b-a) : 1) * BASE_HZ/HZ : 0;
-    // At a desk corner both supports can overhang while the middle still rests.
-    if (!rearOn && !frontOn) {
-      const retain = 1 - (rearDrag + frontDrag) * .5 * BASE_HZ/HZ;
+    const load = rearLoad(body, c, s, a, b);
+    const surface = finishes[finish];
+    if (load === null) {
+      const retain = Math.max(0, 1 - surface * (SPEED_LOSS +
+        DRY_LOSS / Math.hypot(x, y, omega * profile.gyration)));
       Body.setVelocity(body, {x:x*retain, y:y*retain});
       Body.setAngularVelocity(body, omega*retain);
       return;
     }
-    // Sliding drag plus a speed-independent brake, limited at rest so the
-    // friction impulse cannot reverse a slow slide.
-    const speed=Math.hypot(x,y);
-    const brake=speed ? Math.min(.3,(k1+k2)*.12/speed) : 0;
-    const drag = k1 + k2 + brake, moment = k1*a + k2*b;
+    const along = c*x + s*y, across = c*y - s*x;
+    const radius2 = body.inertia / body.mass;
+    const k1 = contactDrag(a, load, surface*r/PLASTIC, along, across, omega, radius2);
+    const k2 = contactDrag(b, 1-load, surface*f/PLASTIC, along, across, omega, radius2);
+    const drag = k1 + k2, moment = k1*a + k2*b;
     Body.setVelocity(body, {
       x: x*(1-drag) + s*omega*moment,
       y: y*(1-drag) - c*omega*moment,
     });
-    Body.setAngularVelocity(body, omega -
-      (moment*(c*y-s*x) + omega*(k1*a*a + k2*b*b)) / profile.gyration**2);
+    const torque = moment*across + omega*(k1*a*a + k2*b*b);
+    // A single finite contact patch resists twisting even when its centre
+    // is stationary. Without this, an overhanging pen can pivot forever.
+    const twist = load === 0 || load === 1 ? SPEED_LOSS*surface : 0;
+    Body.setAngularVelocity(body, (omega - torque/radius2)*(1-twist));
   }
 
   function tick() {
@@ -224,6 +255,7 @@ export function createGame(onHit) {
   return { pens, get turn() { return turn; }, get phase() { return replay.playing?'replay':phase; },
     get message() { return replay.playing?'Replay · Half speed':message; }, get round() { return round; },
     get canReplay() { return phase!=='moving' && replay.available; },
+    get finish() { return finish; }, minimumPull,
     get display() { return replay.playing ? replay.poses : pens; }, toggleReplay,
     get champion() { return champion; }, scores, shoot, step, reset, nextRound };
 }

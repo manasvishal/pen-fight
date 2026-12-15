@@ -173,7 +173,7 @@ function aim(dx,dy){
   board.worldToLocal(point);
   pull.set(pen.x-point.x,pen.z-point.z);
   const length=pull.length();
-  if(length<.002){setStrike(strike.valueAsNumber,locked);return;}
+  if(length<game.minimumPull()){$('power').textContent='Pull farther';return;}
   guide.visible=true;
   guide.setDirection(point.set(pull.x/length,0,pull.y/length));
   guide.setLength(Math.min(length,.12),Math.min(.012,length*.5),.008);
@@ -230,7 +230,9 @@ function describe(select){
   const balance=profile.com===0?'centred':`${Math.abs(profile.com)} mm toward ${profile.com<0?'rear':'tip'}`;
   const note=profile.open && profile.open!==profiles[2]
     ? 'Cap on the tip. Strike the rear for more leverage.' : profile.description;
-  $(select.id+'-details').textContent=`${profile.mass} g · ${balance}. ${note}`;
+  const [[,rear],[,front]]=profile.contacts;
+  const grip = front > rear*1.25 ? 'more grip at tip' : rear > front*1.25 ? 'more grip at rear' : 'even grip';
+  $(select.id+'-details').textContent=`${profile.mass} g · ${balance} · ${grip}. ${note}`;
 }
 for(const select of selectors){
   for(const profile of profiles)select.add(new Option(profile.name));
@@ -246,6 +248,7 @@ $('choose').onclick=()=>{
     $(select.id+'-state').value=profile.open?'Closed':'Open';
     describe(select);
   });
+  $('finish').value=game.finish;
   $('case').hidden=false;
   $('case').previousElementSibling.inert=true;
   selectors[0].focus();
@@ -258,7 +261,7 @@ function closeCase(){
 }
 $('close').onclick=closeCase;
 $('apply').onclick=()=>{
-  game.reset(...selectors.map(selection));
+  game.reset(...selectors.map(selection),$('finish').value);
   equip();
   sync();
   closeCase();
