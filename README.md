@@ -1,12 +1,14 @@
 # Last Pen Standing
 
-A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Tap your pen or move the Rear–Tip slider to choose a contact point. Pull back from anywhere on that pen and release to flick. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
+A local two-player pen-fight game for one phone. Two virtual pens share a 40 × 54 cm desk. Pull back from your pen and release to flick. Or tap the pen or move the Rear–Tip slider to lock a contact point, then pull anywhere on the play area. For maximum spin, select an end and pull across the pen, not along it. Switching ends reverses the spin. Wait for the pens to settle, then pass the phone.
 
 ## Classroom and sound
 
-Drag away from the active pen to orbit the wooden desk. **Reset view** restores the camera, not the round. **Flat board** switches surfaces. In AR, move the phone instead. **Dark mode** dims the classroom and changes the control colors.
+Drag with two fingers to rotate, or pinch to zoom. On desktop, right-drag and use the scroll wheel. Double-tap empty space or use **Reset view** to restore the camera without resetting the round. Once a shot starts, extra fingers cannot move the view. **Flat board** switches surfaces. In AR, move the phone instead. **Dark mode** dims the classroom and changes the control colors.
 
 Open **Sound** to enable the schoolyard, pen hits or both. The slider blends between them. Audio starts off. The India-inspired soundscape mixes a synthesized fan, bell and koel calls with a 42-second excerpt from [School Recess.wav by clgood](https://freesound.org/people/clgood/sounds/264045/) ([CC0](https://creativecommons.org/publicdomain/zero/1.0/)). It is not a location recording from an Indian school. Impact loudness follows contact speed.
+
+If the browser reports no immersive AR support, the game explains why **AR unavailable** is shown. Tabletop play stays available. On Android, open the HTTPS link directly in Chrome and update Google Play Services for AR. If access is blocked, check camera and AR permissions.
 
 ## Match rules
 

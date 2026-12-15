@@ -13,7 +13,7 @@ function control() {
   };
 }
 
-function fixture(options = {}) {
+async function fixture(options = {}) {
   const scene = new Scene();
   scene.background = new Color(0x334456);
   const board = new Group();
@@ -39,8 +39,16 @@ function fixture(options = {}) {
   });
   const button = control();
   button.parentElement = { children: [button], append(child) { child.parentElement = this; this.children.push(child); } };
-  const overlay = { ownerDocument: { createElement: control, defaultView: { navigator: { xr: {
+  const overlay = { ownerDocument: { createElement: control, defaultView: {
+    isSecureContext: options.secure ?? true,
+    navigator: { userAgent: options.agent ?? '', xr: options.noXR ? undefined : {
+    async isSessionSupported(mode) {
+      assert.equal(mode, 'immersive-ar');
+      if (options.checkError) throw new Error('Check failed');
+      return options.supported ?? true;
+    },
     async requestSession(mode, init) {
+      if (options.error) throw new DOMException('Session rejected', options.error);
       assert.equal(mode, 'immersive-ar');
       assert.equal(init.domOverlay.root, overlay);
       assert.deepEqual(init.requiredFeatures, ['hit-test', 'dom-overlay']);
@@ -83,11 +91,44 @@ function fixture(options = {}) {
       },
     });
   }
+  await Promise.resolve();
   return { scene, board, renderer, session, button, modes, messages, aim, update, desktop, initial };
 }
 
+test('show guidance before an unsupported AR attempt without disturbing tabletop play', async () => {
+  for (const [options, expected] of [
+    [{agent:'iPhone',noXR:true}, /WebXR/],
+    [{agent:'Android',supported:false}, /Google Play Services for AR/],
+    [{secure:false}, /HTTPS/],
+    [{supported:false}, /ARCore-compatible/],
+  ]) {
+    const app = await fixture(options);
+    assert.equal(app.button.disabled,true);
+    assert.match(app.messages.at(-1),expected);
+    assert.deepEqual(app.desktop(),app.initial);
+  }
+});
+
+test('permission failures allow retry, missing required features disable AR', async () => {
+  for(const error of ['NotAllowedError','SecurityError','NotSupportedError']){
+    const app=await fixture({error});
+    await app.button.click();
+    const unsupported=error==='NotSupportedError';
+    assert.equal(app.button.disabled,unsupported);
+    assert.match(app.messages.at(-1),unsupported?/surface placement/:/permissions/);
+    assert.deepEqual(app.desktop(),app.initial);
+  }
+});
+
+test('an inconclusive probe still permits a working session', async () => {
+  const app=await fixture({checkError:true});
+  await app.button.click();
+  assert.deepEqual(app.modes,['scanning']);
+  await app.session.end();
+});
+
 test('only a current horizontal hit can place the board; re-placement moves it and system exit restores desktop', async () => {
-  const app = fixture();
+  const app = await fixture();
   await app.button.click();
   const place = app.button.parentElement.children[1];
   assert.equal(app.board.visible, false);
@@ -122,7 +163,7 @@ test('only a current horizontal hit can place the board; re-placement moves it a
 });
 
 test('a failed hit-test source request ends the session and restores play on the tabletop', async () => {
-  const app = fixture({ failSource: true });
+  const app = await fixture({ failSource: true });
   await app.button.click();
   assert.equal(app.session.ended, true);
   assert.deepEqual(app.desktop(), app.initial);
@@ -133,7 +174,7 @@ test('a failed hit-test source request ends the session and restores play on the
 
 test('hit-test frame errors restore the desktop just like the Exit AR button', async () => {
   for (const action of ['tracking-error', 'exit-button']) {
-    const app = fixture();
+    const app = await fixture();
     await app.button.click();
     if (action === 'exit-button') await app.button.click();
     else {

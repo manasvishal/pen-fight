@@ -18,6 +18,38 @@ export function setupAR({ renderer, scene, board, camera, overlay, button, onSta
   reticle.visible = false;
   scene.add(reticle);
   let active = null;
+  const {navigator, isSecureContext} = doc.defaultView;
+  const xr = navigator.xr;
+
+  function unavailable(message) {
+    button.disabled = true;
+    button.textContent = 'AR unavailable';
+    onStatus(`${message} Tabletop play still works.`);
+  }
+
+  async function checkSupport() {
+    button.disabled = true;
+    if (!isSecureContext) return unavailable('Open the HTTPS link for AR.');
+    try {
+      if (xr && await xr.isSessionSupported('immersive-ar')) {
+        button.disabled = false;
+        return;
+      }
+    } catch {
+      // A failed probe is inconclusive. Keep the user-initiated request available.
+      button.disabled = false;
+      onStatus('Could not check AR support. Tap Play in AR to try.');
+      return;
+    }
+    if (/Android/i.test(navigator.userAgent)) {
+      unavailable('Open in Chrome, update Google Play Services for AR, then reload.');
+    } else if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      unavailable('This browser does not offer the WebXR mode the game needs.');
+    } else {
+      unavailable('For AR, use Chrome on an ARCore-compatible Android phone.');
+    }
+  }
+  checkSupport();
 
   function snapshot() {
     return {
@@ -104,11 +136,6 @@ export function setupAR({ renderer, scene, board, camera, overlay, button, onSta
 
   button.addEventListener('click', async () => {
     if (active) return leave(active);
-    const xr = doc.defaultView.navigator.xr;
-    if (!xr) {
-      onStatus('AR needs a WebXR-capable phone and an HTTPS page. You can still play on the tabletop.');
-      return;
-    }
     button.disabled = true;
     let run;
     let failure = 'Could not open AR. Check device support and camera permissions.';
@@ -135,11 +162,14 @@ export function setupAR({ renderer, scene, board, camera, overlay, button, onSta
       const viewer = await session.requestReferenceSpace('viewer');
       if (active !== run || run.ending) return;
       run.source = await session.requestHitTestSource({ space: viewer, entityTypes: ['plane'] });
-    } catch {
+    } catch (error) {
       if (run) await leave(run, failure);
-      else {
+      else if (error.name === 'NotSupportedError') {
+        unavailable('This browser cannot start AR with surface placement and touch controls.');
+      } else {
         button.disabled = false;
-        onStatus(failure);
+        const denied = error.name === 'NotAllowedError' || error.name === 'SecurityError';
+        onStatus(denied ? 'AR access blocked. Check camera and AR permissions, then try again.' : failure);
       }
     }
   });

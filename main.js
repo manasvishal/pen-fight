@@ -6,6 +6,7 @@ import {makePen} from './models.js';
 import {schoolDesk} from './desk.js';
 import {setupSound} from './sound.js';
 import {classroom} from './classroom.js';
+import {bindGestures} from './gestures.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('view'), overlay = $('table');
@@ -28,13 +29,14 @@ for(const z of [-.205,0,.205]) mesh(flat,new T.BoxGeometry(.374,.0003,.001),0x89
 const wooden=schoolDesk();
 board.add(wooden);
 flat.visible=false;
-let yaw=0, tilt=.59, orbit=null;
+let yaw=0, tilt=.59, zoom=1;
 function resetView(){
   yaw=0;
+  zoom=1;
   tilt=wooden.visible ? .59 : .12;
   resize();
 }
-$('home').onclick=resetView;
+$('home').onclick=()=>{cancel();resetView();};
 $('desk').onclick=()=>{
   flat.visible=!flat.visible;
   wooden.visible=!flat.visible;
@@ -79,7 +81,7 @@ const band=ring(.008,.014,0xffffff);
 ring(.014,.016,0x10201f);
 ring(.016,.017,0xffffff);
 const guide=new T.ArrowHelper(new T.Vector3(0,0,-1),new T.Vector3(),.05,0x193831,.012,.008); board.add(guide); guide.visible=false;
-let mode='tabletop', drag=null;
+let mode='tabletop';
 const strike=$('strike');
 let locked=false;
 function setStrike(mm, lock) {
@@ -92,12 +94,24 @@ function setStrike(mm, lock) {
 }
 strike.addEventListener('input',()=>setStrike(strike.valueAsNumber,true));
 const ray=new T.Raycaster(), uv=new T.Vector2(), plane=new T.Plane(new T.Vector3(0,1,0),0), localPlane=new T.Plane(), point=new T.Vector3();
-function hit(e) {
-  const rect=canvas.getBoundingClientRect(); uv.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
-  const cam=renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : camera;
-  if(!cam) return null;
-  ray.setFromCamera(uv,cam); localPlane.copy(plane).applyMatrix4(board.matrixWorld);
-  return ray.ray.intersectPlane(localPlane,point) ? board.worldToLocal(point) : null;
+function viewCamera(){
+  return renderer.xr.isPresenting ? renderer.xr.getCamera().cameras[0] : camera;
+}
+const rear=new T.Vector3(), tip=new T.Vector3();
+function contactAt(pen,x,y,cam){
+  if(pen.out)return null;
+  const dx=.07*Math.cos(pen.angle), dz=.07*Math.sin(pen.angle);
+  const height=pen.profile.width/2000;
+  rear.set(pen.x-dx,height,pen.z-dz).applyMatrix4(board.matrixWorld).project(cam);
+  tip.set(pen.x+dx,height,pen.z+dz).applyMatrix4(board.matrixWorld).project(cam);
+  if(rear.z>1 || tip.z>1)return null;
+  const w=canvas.clientWidth/2,h=canvas.clientHeight/2;
+  const ax=x-(1+rear.x)*w, ay=y-(1-rear.y)*h;
+  const vx=(tip.x-rear.x)*w, vy=(rear.y-tip.y)*h;
+  const fraction=T.MathUtils.clamp((ax*vx+ay*vy)/Math.max(1,vx*vx+vy*vy),0,1);
+  // A 56px-wide touch target stays usable even at a steep angle or low zoom.
+  if(Math.hypot(ax-fraction*vx,ay-fraction*vy)>28)return null;
+  return Math.round(140*fraction-70);
 }
 function resize(){
   if(renderer.xr.isPresenting)return;
@@ -112,15 +126,15 @@ function positionCamera(){
   // Leave room for all four corners as the desk rotates in portrait mode.
   const halfWidth=.2*Math.abs(Math.cos(yaw))+.27*Math.abs(Math.sin(yaw));
   const distance=Math.max(1.24,halfWidth*3.14/camera.aspect+.32*Math.sin(tilt));
-  camera.position.setFromSphericalCoords(distance,tilt,yaw);
+  camera.position.setFromSphericalCoords(distance/zoom,tilt,yaw);
   camera.lookAt(0,0,0);
   camera.updateMatrixWorld();
 }
-function cancel(){
-  orbit=null;
-  drag=null;
-  guide.visible=false;
-  setStrike(strike.valueAsNumber,locked);
+function rotate(view, dx, dy, scale){
+  yaw=view.yaw-dx*.009;
+  tilt=T.MathUtils.clamp(view.tilt+dy*.005,.06,1.14);
+  zoom=T.MathUtils.clamp(view.zoom*scale,.65,1.8);
+  positionCamera();
 }
 function sync(){
   const profile=game.pens[game.turn].profile;
@@ -133,54 +147,68 @@ function sync(){
   $('aim').hidden=game.phase!=='ready'||mode==='scanning';
   setStrike(0,false);
 }
-canvas.addEventListener('pointerdown',e=>{
-  if(!$('mixer').hidden){showSound(false);return;}
-  if(drag || orbit || !$('case').hidden || mode==='scanning')return;
-  const p=hit(e);
-  const body=game.pens[game.turn],dx=p ? p.x-body.x : 0,dz=p ? p.z-body.z : 0;
-  const c=Math.cos(body.angle),s=Math.sin(body.angle),offset=dx*c+dz*s;
-  if(!p || game.phase!=='ready' || Math.abs(offset)>.085 || Math.abs(dz*c-dx*s)>.024){
-    if(mode==='tabletop'){
-      orbit={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,tilt};
-      canvas.setPointerCapture(e.pointerId);
-    }
-    return;
-  }
-  const mm=Math.round(offset*1000);
-  if(!locked)setStrike(mm,false);
-  drag={id:e.pointerId,x:p.x,z:p.z,sx:e.clientX,sy:e.clientY,mm};
-  canvas.setPointerCapture(e.pointerId);
-});
-function isTap(e){return Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5;}
-canvas.addEventListener('pointermove',e=>{
-  if(orbit?.id===e.pointerId){
-    yaw=orbit.yaw-(e.clientX-orbit.x)*.009;
-    tilt=T.MathUtils.clamp(orbit.tilt+(e.clientY-orbit.y)*.005,.06,1.14);
-    positionCamera();
-    return;
-  }
-  if(!drag||drag.id!==e.pointerId)return;
-  const p=hit(e);if(!p)return;
-  const dx=drag.x-p.x,dz=drag.z-p.z,l=Math.hypot(dx,dz);
-  guide.visible=!isTap(e)&&l>.002;
-  if(!guide.visible){setStrike(strike.valueAsNumber,locked);return;}
-  guide.setDirection(point.set(dx/l,0,dz/l));
-  guide.setLength(Math.min(l,.12),Math.min(.012,l*.5),.008);
-  const angle=game.pens[game.turn].angle;
-  const torque=(strike.valueAsNumber-game.pens[game.turn].profile.com)*(Math.cos(angle)*dz-Math.sin(angle)*dx)/l;
+const pull=new T.Vector2();
+function aim(dx,dy){
+  const cam=viewCamera();
+  const pen=game.pens[game.turn];
+  guide.visible=false;
+  pull.set(0,0);
+  if(!cam)return;
+  // Apply the screen displacement at the pen, not at the finger. The same
+  // pull works anywhere, even with perspective or a moving AR camera.
+  point.set(pen.x,0,pen.z).applyMatrix4(board.matrixWorld).project(cam);
+  uv.set(point.x+2*dx/canvas.clientWidth,point.y-2*dy/canvas.clientHeight);
+  ray.setFromCamera(uv,cam);
+  localPlane.copy(plane).applyMatrix4(board.matrixWorld);
+  if(!ray.ray.intersectPlane(localPlane,point))return;
+  board.worldToLocal(point);
+  pull.set(pen.x-point.x,pen.z-point.z);
+  const length=pull.length();
+  if(length<.002){setStrike(strike.valueAsNumber,locked);return;}
+  guide.visible=true;
+  guide.setDirection(point.set(pull.x/length,0,pull.y/length));
+  guide.setLength(Math.min(length,.12),Math.min(.012,length*.5),.008);
+  const torque=(strike.valueAsNumber-pen.profile.com)*(Math.cos(pen.angle)*pull.y-Math.sin(pen.angle)*pull.x)/length;
   const spin=Math.abs(torque)<1?'Straight':torque>0?'Clockwise':'Counterclockwise';
-  $('power').textContent=`${spin} · ${Math.min(100,Math.round(l/.0012))}%`;
+  $('power').textContent=`${spin} · ${Math.min(100,Math.round(length/.0012))}%`;
+}
+const cancel=bindGestures(canvas,{
+  enabled(){
+    if(!$('mixer').hidden){showSound(false);return false;}
+    return $('case').hidden && mode!=='scanning';
+  },
+  tabletop:()=>mode==='tabletop',
+  view:()=>({yaw,tilt,zoom}),
+  rotate,
+  reset:resetView,
+  pick(x,y){
+    const cam=viewCamera();
+    if(!cam)return null;
+    const mm=contactAt(game.pens[game.turn],x,y,cam);
+    if(mm!==null && game.phase==='ready')return mm;
+    return mm!==null || contactAt(game.pens[1-game.turn],x,y,cam)!==null ? 'inactive' : null;
+  },
+  select(mm){
+    if(mm!=='inactive' && game.phase==='ready')setStrike(mm,true);
+  },
+  begin(mm){
+    if(game.phase!=='ready')return false;
+    if(!locked){
+      if(typeof mm!=='number')return false;
+      setStrike(mm,false);
+    }
+    return true;
+  },
+  aim,
+  fire(){
+    if(guide.visible)game.shoot(pull.x,pull.y,strike.valueAsNumber/1000);
+  },
+  clear(){
+    guide.visible=false;
+    setStrike(strike.valueAsNumber,locked);
+  }
 });
-canvas.addEventListener('pointerup',e=>{
-  if(orbit?.id===e.pointerId){orbit=null;return;}
-  if(!drag||drag.id!==e.pointerId)return;
-  const p=hit(e);
-  if(isTap(e))setStrike(drag.mm,true);
-  else if(p)game.shoot(drag.x-p.x,drag.z-p.z,strike.valueAsNumber/1000);
-  cancel();
-});
-function interrupt(e){if(drag?.id===e.pointerId||orbit?.id===e.pointerId)cancel();}
-canvas.addEventListener('lostpointercapture',interrupt);canvas.addEventListener('pointercancel',interrupt);
+window.addEventListener('blur',cancel);
 $('reset').onclick=()=>{cancel();game.reset();sync();};
 const selectors=[$('one'),$('two')];
 function selection(select){
